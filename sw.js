@@ -1,4 +1,4 @@
-const CACHE_NAME = "rr-cabs-crm-v1";
+const CACHE_NAME = "rr-cabs-crm-v2";
 const ASSETS = [
   "./",
   "./index.html",
@@ -9,6 +9,7 @@ const ASSETS = [
   "./icon-192.png",
   "./icon-512.png",
   "./manifest.webmanifest",
+  "./google-apps-script.gs",
 ];
 
 self.addEventListener("install", (event) => {

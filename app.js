@@ -1,5 +1,6 @@
 (() => {
   const STORAGE_KEY = "rr_cabs_bookings_v1";
+  const GMAIL_CFG_KEY = "rr_cabs_gmail_sync_v1";
 
   const STATUS_LABELS = {
     enquiry: "New Enquiry",
@@ -104,7 +105,7 @@
     toastEl.textContent = msg;
     toastEl.classList.remove("hidden");
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => toastEl.classList.add("hidden"), 2500);
+    showToast._t = setTimeout(() => toastEl.classList.add("hidden"), 2600);
   }
 
   function matchesGlobalFilters(b, today, q, src, df) {
@@ -229,8 +230,9 @@
 
   function nextStatusAction(b) {
     if (b.status === "enquiry") return { status: "confirmed", label: "Confirm →" };
-    if (b.status === "confirmed") return { status: "completed", label: "Close Trip" };
-    if (b.status === "in-progress") return { status: "completed", label: "Close Trip" };
+    if (b.status === "confirmed" || b.status === "in-progress") {
+      return { status: "completed", label: "Close Trip" };
+    }
     return null;
   }
 
@@ -569,7 +571,9 @@
     if (!action) return;
     moreMenu.classList.add("hidden");
 
-    if (action === "export-csv") {
+    if (action === "gmail-settings") {
+      openGmailSettings();
+    } else if (action === "export-csv") {
       const headers = ["Name", "Phone", "Email", "Source", "Status", "Service", "Pickup", "Drop", "Date", "Time", "Vehicle", "Fare (INR)", "Driver", "Cab No", "Notes"];
       const rows = bookings.map((b) =>
         [b.name, b.phone, b.email, b.source, b.status, b.service, b.pickup, b.drop, b.date, b.time, b.vehicle, b.fare, b.driver, b.cabNo, b.notes]
@@ -615,6 +619,122 @@
     e.target.value = "";
   });
 
+  // Live Gmail Sync (Google Apps Script Web App)
+  function loadGmailConfig() {
+    try {
+      const raw = localStorage.getItem(GMAIL_CFG_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch {
+      // ignore
+    }
+    return { url: "", key: "rrcabs2026", lastSynced: "" };
+  }
+
+  function saveGmailConfig(cfg) {
+    localStorage.setItem(GMAIL_CFG_KEY, JSON.stringify(cfg));
+  }
+
+  function updateFooterSyncStatus() {
+    const el = document.getElementById("syncStatusFooter");
+    if (!el) return;
+    const cfg = loadGmailConfig();
+    if (cfg.lastSynced) {
+      const dt = new Date(cfg.lastSynced);
+      el.textContent = `Gmail synced: ${dt.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`;
+    } else if (cfg.url) {
+      el.textContent = "Gmail bridge configured · Click 🔄 Sync Gmail";
+    } else {
+      el.textContent = "Gmail: Initial seed loaded · Click 🔄 Sync Gmail to connect";
+    }
+  }
+
+  function openGmailSettings() {
+    const cfg = loadGmailConfig();
+    document.getElementById("gScriptUrl").value = cfg.url || "";
+    document.getElementById("gSyncKey").value = cfg.key || "rrcabs2026";
+    openModal("gmailModal");
+  }
+
+  async function syncFromGmail() {
+    const cfg = loadGmailConfig();
+    if (!cfg.url) {
+      openGmailSettings();
+      return;
+    }
+
+    const btn = document.getElementById("btnSyncGmail");
+    const origText = btn ? btn.textContent : "";
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "⏳ Syncing...";
+    }
+
+    try {
+      const sep = cfg.url.includes("?") ? "&" : "?";
+      const fetchUrl = `${cfg.url}${sep}key=${encodeURIComponent(cfg.key || "")}`;
+      const res = await fetch(fetchUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "Sync failed");
+
+      const incoming = Array.isArray(data.bookings) ? data.bookings : [];
+      const existingIds = new Set(bookings.map((b) => b.id));
+      let added = 0;
+
+      for (const item of incoming) {
+        if (!item.id || existingIds.has(item.id)) continue;
+        bookings.unshift(item);
+        existingIds.add(item.id);
+        added++;
+      }
+
+      if (added > 0) saveBookings(bookings);
+      cfg.lastSynced = data.syncedAt || new Date().toISOString();
+      saveGmailConfig(cfg);
+      updateFooterSyncStatus();
+      render();
+      showToast(added > 0 ? `Synced ${added} new email${added > 1 ? "s" : ""} from Gmail` : "Gmail up to date (0 new)");
+    } catch (err) {
+      showToast(`Gmail sync failed: ${err.message || "Check URL & permissions"}`);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = origText || "🔄 Sync Gmail";
+      }
+    }
+  }
+
+  const btnSyncGmail = document.getElementById("btnSyncGmail");
+  if (btnSyncGmail) btnSyncGmail.addEventListener("click", syncFromGmail);
+
+  const btnCopyGs = document.getElementById("btnCopyGs");
+  if (btnCopyGs) {
+    btnCopyGs.addEventListener("click", async () => {
+      try {
+        const res = await fetch("./google-apps-script.gs");
+        const code = await res.text();
+        await navigator.clipboard.writeText(code);
+        showToast("Apps Script code copied!");
+      } catch {
+        showToast("Open google-apps-script.gs to copy the script");
+      }
+    });
+  }
+
+  const gmailForm = document.getElementById("gmailForm");
+  if (gmailForm) {
+    gmailForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const url = document.getElementById("gScriptUrl").value.trim();
+      const key = document.getElementById("gSyncKey").value.trim();
+      const prev = loadGmailConfig();
+      saveGmailConfig({ ...prev, url, key });
+      closeModal("gmailModal");
+      await syncFromGmail();
+    });
+  }
+
+  updateFooterSyncStatus();
   render();
 
   // PWA Service Worker & Android Install Prompt

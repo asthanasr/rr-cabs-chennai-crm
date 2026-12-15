@@ -732,6 +732,40 @@ body {
   gap: 6px 12px;
 }
 
+.setup-steps {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 13px;
+}
+
+.setup-steps p {
+  margin: 0 0 6px;
+}
+
+.setup-steps ol {
+  margin: 0 0 10px;
+  padding-left: 18px;
+}
+
+.setup-steps li {
+  margin-bottom: 5px;
+}
+
+.setup-steps code {
+  background: rgba(28, 29, 26, 0.08);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.setup-steps .btn-outline {
+  color: var(--text);
+  border-color: var(--border);
+  background: var(--surface);
+}
+
 /* Toast */
 .toast {
   position: fixed;

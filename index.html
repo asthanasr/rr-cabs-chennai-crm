@@ -53,6 +53,9 @@
           <button id="btnInstall" class="btn btn-outline hidden" title="Install on Android / Desktop">
             📲 Install App
           </button>
+          <button id="btnSyncGmail" class="btn btn-outline" title="Sync bookings &amp; enquiries from Gmail">
+            🔄 Sync Gmail
+          </button>
           <button id="btnPaste" class="btn btn-outline" title="Paste a WhatsApp or Email message">
             💬 Paste WhatsApp / Email
           </button>
@@ -60,6 +63,7 @@
           <div class="menu-wrap">
             <button id="btnMore" class="btn btn-ghost" title="Export, Backup &amp; Print">⋮</button>
             <div id="moreMenu" class="dropdown hidden">
+              <button data-action="gmail-settings">Gmail Sync Settings</button>
               <button data-action="export-csv">Export to Excel (CSV)</button>
               <button data-action="export-json">Download Backup (JSON)</button>
               <button data-action="import-json">Restore Backup (JSON)</button>
@@ -159,8 +163,66 @@
 
     <footer class="footer container">
       <span>RR Cabs Chennai · Karpagambal Nagar 1st Main St, Kottivakkam · +91 96770 19199</span>
-      <span>Gmail synced seed · Saved automatically in this browser</span>
+      <span id="syncStatusFooter">Gmail: Initial seed loaded · Click 🔄 Sync Gmail for live inbox</span>
     </footer>
+
+    <!-- Modal: Gmail Sync Setup -->
+    <div id="gmailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gmailTitle">
+      <div class="modal">
+        <div class="modal-header">
+          <h2 id="gmailTitle">Live Gmail Sync (bookings@rrcabschennai.com)</h2>
+          <button class="icon-close" data-close="gmailModal" aria-label="Close">×</button>
+        </div>
+        <form id="gmailForm" class="modal-body">
+          <div class="setup-steps">
+            <p><strong>One-time 2-minute setup (100% free via Google Workspace):</strong></p>
+            <ol>
+              <li>
+                Open <a href="https://script.google.com/" target="_blank" rel="noreferrer">script.google.com</a> signed in as <code>bookings@rrcabschennai.com</code> and click <strong>New project</strong>.
+              </li>
+              <li>
+                Click <strong>Copy Apps Script Code</strong> below, replace everything in <code>Code.gs</code>, and click Save.
+              </li>
+              <li>
+                Click <strong>Deploy → New deployment → Web app</strong>. Set <em>Execute as</em>: <strong>Me</strong>, and <em>Who has access</em>: <strong>Anyone</strong>, then click <strong>Deploy</strong> and copy the Web App URL.
+              </li>
+              <li>Paste your Web App URL below and click <strong>Save &amp; Sync Now</strong>.</li>
+            </ol>
+            <button type="button" id="btnCopyGs" class="btn btn-sm btn-outline">
+              📋 Copy Apps Script Code
+            </button>
+          </div>
+
+          <div class="form-grid" style="margin-top: 12px;">
+            <label class="field span-2">
+              <span>Google Apps Script Web App URL *</span>
+              <input
+                type="url"
+                id="gScriptUrl"
+                class="input"
+                required
+                placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+              />
+            </label>
+            <label class="field span-2">
+              <span>Sync Key (must match SYNC_KEY in script)</span>
+              <input
+                type="text"
+                id="gSyncKey"
+                class="input"
+                required
+                placeholder="rrcabs2026"
+              />
+            </label>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" data-close="gmailModal">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="btnSaveSync">Save &amp; Sync Now</button>
+          </div>
+        </form>
+      </div>
+    </div>
 
     <!-- Modal: Add / Edit Booking -->
     <div id="bookingModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
