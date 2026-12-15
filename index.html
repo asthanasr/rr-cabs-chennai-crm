@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RR Cabs Chennai — Booking & Enquiry Tracker</title>
+    <meta name="theme-color" content="#1c1d1a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="RR Cabs CRM" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="icon" type="image/png" href="icon-192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand">
+          <img src="logo.jpg" alt="RR Cabs Chennai" class="brand-logo" />
+          <div>
+            <h1>RR Cabs Chennai</h1>
+            <p class="brand-sub">Dispatch Board · 24/7 · +91 96770 19199</p>
+          </div>
+        </div>
+
+        <div class="topbar-stats">
+          <div class="mini-stat">
+            <span class="mini-label">Enquiries</span>
+            <strong id="statEnquiries">0</strong>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-label">Confirmed</span>
+            <strong id="statConfirmed">0</strong>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-label">Today</span>
+            <strong id="statToday">0</strong>
+          </div>
+          <div class="mini-stat mini-stat-accent">
+            <span class="mini-label">Value</span>
+            <strong id="statRevenue">₹0</strong>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button id="btnInstall" class="btn btn-outline hidden" title="Install on Android / Desktop">
+            📲 Install App
+          </button>
+          <button id="btnPaste" class="btn btn-outline" title="Paste a WhatsApp or Email message">
+            💬 Paste WhatsApp / Email
+          </button>
+          <button id="btnNew" class="btn btn-primary">+ New</button>
+          <div class="menu-wrap">
+            <button id="btnMore" class="btn btn-ghost" title="Export, Backup &amp; Print">⋮</button>
+            <div id="moreMenu" class="dropdown hidden">
+              <button data-action="export-csv">Export to Excel (CSV)</button>
+              <button data-action="export-json">Download Backup (JSON)</button>
+              <button data-action="import-json">Restore Backup (JSON)</button>
+              <button data-action="print">Print Booking Sheet</button>
+              <hr />
+              <button data-action="reset-demo" class="danger-text">Reload Initial Gmail Seed</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main">
+      <!-- Unified Search & Source Filter Bar -->
+      <section class="global-bar">
+        <input
+          type="search"
+          id="searchInput"
+          placeholder="Search both columns by name, phone, route, driver, vehicle..."
+          class="input search-input"
+        />
+        <select id="sourceFilter" class="input select-input" aria-label="Filter by source">
+          <option value="all">All Sources</option>
+          <option value="gmail">Gmail (bookings@rrcabschennai.com)</option>
+          <option value="whatsapp">WhatsApp Business</option>
+          <option value="phone">Phone / Walk-in</option>
+        </select>
+        <select id="dateFilter" class="input select-input" aria-label="Filter by date">
+          <option value="all">All Dates</option>
+          <option value="today">Today</option>
+          <option value="upcoming">Upcoming</option>
+        </select>
+      </section>
+
+      <!-- 50 / 50 Split Board -->
+      <section class="split-board">
+        <!-- LEFT 50%: NEW ENQUIRIES -->
+        <div class="split-pane pane-enquiries">
+          <div class="pane-header">
+            <div class="pane-title-wrap">
+              <span class="pane-dot dot-amber"></span>
+              <div>
+                <h2>New Enquiries</h2>
+                <p class="pane-sub">Needs quote or confirmation</p>
+              </div>
+              <span class="pane-count" id="cnt-enquiry">0</span>
+            </div>
+            <button id="btnAddEnquiry" class="btn btn-sm btn-pane-amber">+ Enquiry</button>
+          </div>
+          <div id="enquiriesList" class="pane-list"></div>
+          <div id="enquiriesEmpty" class="pane-empty hidden">
+            <p class="empty-title">All caught up!</p>
+            <p class="empty-sub">No open enquiries right now. Paste a WhatsApp or email message to add one.</p>
+          </div>
+        </div>
+
+        <!-- RIGHT 50%: CONFIRMED & BOOKINGS -->
+        <div class="split-pane pane-bookings">
+          <div class="pane-header">
+            <div class="pane-title-wrap">
+              <span class="pane-dot dot-green"></span>
+              <div>
+                <h2>Bookings</h2>
+                <p class="pane-sub">Confirmed, active &amp; completed trips</p>
+              </div>
+              <span class="pane-count" id="cnt-bookings-total">0</span>
+            </div>
+            <button id="btnAddConfirmed" class="btn btn-sm btn-primary">+ Booking</button>
+          </div>
+
+          <div class="pane-tabs" id="rightTabs">
+            <button class="tab active" data-status="active">
+              Confirmed &amp; Active <span class="badge" id="cnt-active">0</span>
+            </button>
+            <button class="tab" data-status="confirmed">
+              Confirmed <span class="badge" id="cnt-confirmed">0</span>
+            </button>
+            <button class="tab" data-status="in-progress">
+              In Progress <span class="badge" id="cnt-in-progress">0</span>
+            </button>
+            <button class="tab" data-status="completed">
+              Completed <span class="badge" id="cnt-completed">0</span>
+            </button>
+            <button class="tab" data-status="cancelled">
+              Cancelled <span class="badge" id="cnt-cancelled">0</span>
+            </button>
+          </div>
+
+          <div id="bookingsList" class="pane-list"></div>
+          <div id="bookingsEmpty" class="pane-empty hidden">
+            <p class="empty-title">No bookings in this view</p>
+            <p class="empty-sub">Confirm an enquiry from the left panel or add a booking directly.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer container">
+      <span>RR Cabs Chennai · Karpagambal Nagar 1st Main St, Kottivakkam · +91 96770 19199</span>
+      <span>Gmail synced seed · Saved automatically in this browser</span>
+    </footer>
+
+    <!-- Modal: Add / Edit Booking -->
+    <div id="bookingModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal">
+        <div class="modal-header">
+          <h2 id="modalTitle">New Booking / Enquiry</h2>
+          <button class="icon-close" data-close="bookingModal" aria-label="Close">×</button>
+        </div>
+        <form id="bookingForm" class="modal-body">
+          <input type="hidden" id="fId" />
+          <div class="form-grid">
+            <label class="field">
+              <span>Customer Name *</span>
+              <input type="text" id="fName" class="input" required placeholder="e.g. Arun Kumar" />
+            </label>
+            <label class="field">
+              <span>Phone / WhatsApp *</span>
+              <input type="tel" id="fPhone" class="input" required placeholder="e.g. +91 98400 12345" />
+            </label>
+            <label class="field">
+              <span>Email</span>
+              <input type="email" id="fEmail" class="input" placeholder="optional" />
+            </label>
+            <label class="field">
+              <span>Source</span>
+              <select id="fSource" class="input">
+                <option value="whatsapp">WhatsApp Business</option>
+                <option value="gmail">Gmail (Workspace)</option>
+                <option value="phone">Phone / Walk-in</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Status</span>
+              <select id="fStatus" class="input">
+                <option value="enquiry">New Enquiry</option>
+                <option value="confirmed">Confirmed Booking</option>
+                <option value="in-progress">In Progress</option>
+                <option value="completed">Completed</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Vehicle</span>
+              <select id="fVehicle" class="input">
+                <option value="Sedan (Dzire / Etios)">Sedan (Dzire / Etios)</option>
+                <option value="Maruti Ertiga (SUV)">Maruti Ertiga (SUV)</option>
+                <option value="Innova Crysta">Innova Crysta</option>
+                <option value="Innova Hycross">Innova Hycross</option>
+                <option value="Force Urbania">Force Urbania</option>
+                <option value="Tempo Traveller (12-16)">Tempo Traveller (12-16)</option>
+                <option value="Other / TBD">Other / TBD</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Pickup Location *</span>
+              <input type="text" id="fPickup" class="input" required placeholder="e.g. Chennai Airport (MAA)" />
+            </label>
+            <label class="field">
+              <span>Drop / Route *</span>
+              <input type="text" id="fDrop" class="input" required placeholder="e.g. Kottivakkam / Pondicherry" />
+            </label>
+            <label class="field">
+              <span>Pickup Date</span>
+              <input type="date" id="fDate" class="input" />
+            </label>
+            <label class="field">
+              <span>Pickup Time</span>
+              <input type="time" id="fTime" class="input" />
+            </label>
+            <label class="field">
+              <span>Quoted / Agreed Fare (₹)</span>
+              <input type="number" id="fFare" class="input" min="0" step="50" placeholder="e.g. 2200" />
+            </label>
+            <label class="field">
+              <span>Service Type</span>
+              <select id="fService" class="input">
+                <option value="Airport Transfer">Airport Transfer</option>
+                <option value="Railway Transfer">Railway Transfer</option>
+                <option value="Local Rental">Local Rental</option>
+                <option value="Outstation Trip">Outstation Trip</option>
+                <option value="Temple / Tour">Temple / Tour</option>
+                <option value="Corporate">Corporate</option>
+                <option value="Wedding / Event">Wedding / Event</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Assigned Driver</span>
+              <input type="text" id="fDriver" class="input" placeholder="e.g. Murugan" />
+            </label>
+            <label class="field">
+              <span>Cab Number</span>
+              <input type="text" id="fCabNo" class="input" placeholder="e.g. TN 07 CX 1234" />
+            </label>
+            <label class="field span-2">
+              <span>Notes / Flight No. / Special Instructions</span>
+              <textarea id="fNotes" class="input textarea" rows="3" placeholder="Flight number, placard name, toll/permit notes..."></textarea>
+            </label>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" data-close="bookingModal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal: Paste WhatsApp / Email -->
+    <div id="pasteModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pasteTitle">
+      <div class="modal">
+        <div class="modal-header">
+          <h2 id="pasteTitle">Paste WhatsApp or Email Message</h2>
+          <button class="icon-close" data-close="pasteModal" aria-label="Close">×</button>
+        </div>
+        <div class="modal-body">
+          <p class="helper-text">
+            Paste any customer enquiry or confirmation from WhatsApp Business or Gmail. We'll automatically pull out the name, phone, route, date, time, vehicle, and fare.
+          </p>
+          <textarea
+            id="pasteInput"
+            class="input textarea"
+            rows="6"
+            placeholder="Example:
+Hi RR Cabs, need an Innova Crysta from Chennai Airport to Adyar on 18 Dec at 6:30 AM. Flight AI 429.
+Name: Karthik
+Phone: +91 98400 55667"
+          ></textarea>
+          <div class="paste-options">
+            <label class="field-inline">
+              <span>Source:</span>
+              <select id="pasteSource" class="input select-sm">
+                <option value="whatsapp">WhatsApp Business</option>
+                <option value="gmail">Gmail (Workspace)</option>
+              </select>
+            </label>
+            <label class="field-inline">
+              <span>Save as:</span>
+              <select id="pasteStatus" class="input select-sm">
+                <option value="auto">Auto-detect</option>
+                <option value="enquiry">New Enquiry</option>
+                <option value="confirmed">Confirmed Booking</option>
+              </select>
+            </label>
+          </div>
+          <div id="pastePreview" class="paste-preview hidden"></div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" data-close="pasteModal">Cancel</button>
+            <button type="button" class="btn btn-primary" id="btnParseUse">Review &amp; Save →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <input type="file" id="importFileInput" accept="application/json" hidden />
+    <div id="toast" class="toast hidden"></div>
+
+    <script src="seed-bookings.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
