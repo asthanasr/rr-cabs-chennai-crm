@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>RR Cabs Chennai — Booking & Enquiry Tracker</title>
+    <title>RR Cabs Chennai</title>
     <meta name="theme-color" content="#1c1d1a" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -26,50 +26,36 @@
           <img src="logo.jpg" alt="RR Cabs Chennai" class="brand-logo" />
           <div>
             <h1>RR Cabs Chennai</h1>
-            <p class="brand-sub">Dispatch Board · 24/7 · +91 96770 19199</p>
+            <p class="brand-sub">+91 96770 19199</p>
           </div>
         </div>
 
-        <div class="topbar-stats">
-          <div class="mini-stat">
-            <span class="mini-label">Enquiries</span>
-            <strong id="statEnquiries">0</strong>
-          </div>
-          <div class="mini-stat">
-            <span class="mini-label">Confirmed</span>
-            <strong id="statConfirmed">0</strong>
-          </div>
-          <div class="mini-stat">
-            <span class="mini-label">Today</span>
-            <strong id="statToday">0</strong>
-          </div>
-          <div class="mini-stat mini-stat-accent">
-            <span class="mini-label">Value</span>
-            <strong id="statRevenue">₹0</strong>
-          </div>
+        <div class="topbar-filters" role="group" aria-label="Quick filters">
+          <button id="topBtnEnquiries" class="top-pill" data-top="enquiries">
+            Enquiries <strong id="statEnquiries">0</strong>
+          </button>
+          <button id="topBtnConfirmed" class="top-pill" data-top="confirmed">
+            Confirmed <strong id="statConfirmed">0</strong>
+          </button>
+          <button id="topBtnToday" class="top-pill" data-top="today">
+            Today <strong id="statToday">0</strong>
+          </button>
         </div>
 
         <div class="topbar-actions">
-          <button id="btnInstall" class="btn btn-outline hidden" title="Install on Android / Desktop">
-            📲 Install App
-          </button>
-          <button id="btnSyncGmail" class="btn btn-outline" title="Sync bookings &amp; enquiries from Gmail">
-            🔄 Sync Gmail
-          </button>
-          <button id="btnPaste" class="btn btn-outline" title="Paste a WhatsApp or Email message">
-            💬 Paste WhatsApp / Email
-          </button>
+          <button id="btnInstall" class="btn btn-outline hidden">📲 Install</button>
+          <button id="btnSyncGmail" class="btn btn-outline">🔄 Sync Gmail</button>
+          <button id="btnPaste" class="btn btn-outline">💬 Paste</button>
           <button id="btnNew" class="btn btn-primary">+ New</button>
           <div class="menu-wrap">
-            <button id="btnMore" class="btn btn-ghost" title="Export, Backup &amp; Print">⋮</button>
+            <button id="btnMore" class="btn btn-ghost" title="Menu">⋮</button>
             <div id="moreMenu" class="dropdown hidden">
               <button data-action="gmail-settings">Gmail Sync Settings</button>
               <button data-action="export-csv">Export to Excel (CSV)</button>
-              <button data-action="export-json">Download Backup (JSON)</button>
-              <button data-action="import-json">Restore Backup (JSON)</button>
-              <button data-action="print">Print Booking Sheet</button>
+              <button data-action="export-json">Download Backup</button>
+              <button data-action="import-json">Restore Backup</button>
               <hr />
-              <button data-action="reset-demo" class="danger-text">Reload Initial Gmail Seed</button>
+              <button data-action="reset-demo" class="danger-text">Reset to Gmail Seed</button>
             </div>
           </div>
         </div>
@@ -77,152 +63,69 @@
     </header>
 
     <main class="container main">
-      <!-- Unified Search & Source Filter Bar -->
       <section class="global-bar">
+        <div class="source-tabs" id="sourceTabs" role="tablist" aria-label="Filter by source">
+          <button class="tab active" data-source="all" role="tab">
+            All <span class="badge" id="src-all">0</span>
+          </button>
+          <button class="tab tab-wa" data-source="whatsapp" role="tab">
+            💬 WhatsApp <span class="badge" id="src-whatsapp">0</span>
+          </button>
+          <button class="tab tab-gmail" data-source="gmail" role="tab">
+            ✉️ Gmail <span class="badge" id="src-gmail">0</span>
+          </button>
+        </div>
         <input
           type="search"
           id="searchInput"
-          placeholder="Search both columns by name, phone, route, driver, vehicle..."
+          placeholder="Search name, phone, route, vehicle..."
           class="input search-input"
         />
-        <select id="sourceFilter" class="input select-input" aria-label="Filter by source">
-          <option value="all">All Sources</option>
-          <option value="gmail">Gmail (bookings@rrcabschennai.com)</option>
-          <option value="whatsapp">WhatsApp Business</option>
-          <option value="phone">Phone / Walk-in</option>
-        </select>
-        <select id="dateFilter" class="input select-input" aria-label="Filter by date">
-          <option value="all">All Dates</option>
-          <option value="today">Today</option>
-          <option value="upcoming">Upcoming</option>
-        </select>
       </section>
 
       <!-- 50 / 50 Split Board -->
-      <section class="split-board">
+      <section class="split-board" id="splitBoard">
         <!-- LEFT 50%: NEW ENQUIRIES -->
-        <div class="split-pane pane-enquiries">
+        <div class="split-pane pane-enquiries" id="paneEnquiries">
           <div class="pane-header">
             <div class="pane-title-wrap">
               <span class="pane-dot dot-amber"></span>
-              <div>
-                <h2>New Enquiries</h2>
-                <p class="pane-sub">Needs quote or confirmation</p>
-              </div>
+              <h2>New Enquiries</h2>
               <span class="pane-count" id="cnt-enquiry">0</span>
             </div>
-            <button id="btnAddEnquiry" class="btn btn-sm btn-pane-amber">+ Enquiry</button>
           </div>
           <div id="enquiriesList" class="pane-list"></div>
           <div id="enquiriesEmpty" class="pane-empty hidden">
-            <p class="empty-title">All caught up!</p>
-            <p class="empty-sub">No open enquiries right now. Paste a WhatsApp or email message to add one.</p>
+            <p class="empty-title">No enquiries</p>
           </div>
         </div>
 
-        <!-- RIGHT 50%: CONFIRMED & BOOKINGS -->
-        <div class="split-pane pane-bookings">
+        <!-- RIGHT 50%: BOOKINGS -->
+        <div class="split-pane pane-bookings" id="paneBookings">
           <div class="pane-header">
             <div class="pane-title-wrap">
               <span class="pane-dot dot-green"></span>
-              <div>
-                <h2>Bookings</h2>
-                <p class="pane-sub">Confirmed, active &amp; completed trips</p>
-              </div>
-              <span class="pane-count" id="cnt-bookings-total">0</span>
+              <h2>Bookings</h2>
             </div>
-            <button id="btnAddConfirmed" class="btn btn-sm btn-primary">+ Booking</button>
+            <div class="pane-tabs" id="rightTabs">
+              <button class="tab active" data-status="confirmed">
+                Confirmed <span class="badge" id="cnt-confirmed">0</span>
+              </button>
+              <button class="tab" data-status="completed">
+                Completed <span class="badge" id="cnt-completed">0</span>
+              </button>
+              <button class="tab" data-status="cancelled">
+                Cancelled <span class="badge" id="cnt-cancelled">0</span>
+              </button>
+            </div>
           </div>
-
-          <div class="pane-tabs" id="rightTabs">
-            <button class="tab active" data-status="active">
-              Confirmed &amp; Active <span class="badge" id="cnt-active">0</span>
-            </button>
-            <button class="tab" data-status="confirmed">
-              Confirmed <span class="badge" id="cnt-confirmed">0</span>
-            </button>
-            <button class="tab" data-status="in-progress">
-              In Progress <span class="badge" id="cnt-in-progress">0</span>
-            </button>
-            <button class="tab" data-status="completed">
-              Completed <span class="badge" id="cnt-completed">0</span>
-            </button>
-            <button class="tab" data-status="cancelled">
-              Cancelled <span class="badge" id="cnt-cancelled">0</span>
-            </button>
-          </div>
-
           <div id="bookingsList" class="pane-list"></div>
           <div id="bookingsEmpty" class="pane-empty hidden">
-            <p class="empty-title">No bookings in this view</p>
-            <p class="empty-sub">Confirm an enquiry from the left panel or add a booking directly.</p>
+            <p class="empty-title">No bookings</p>
           </div>
         </div>
       </section>
     </main>
-
-    <footer class="footer container">
-      <span>RR Cabs Chennai · Karpagambal Nagar 1st Main St, Kottivakkam · +91 96770 19199</span>
-      <span id="syncStatusFooter">Gmail: Initial seed loaded · Click 🔄 Sync Gmail for live inbox</span>
-    </footer>
-
-    <!-- Modal: Gmail Sync Setup -->
-    <div id="gmailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gmailTitle">
-      <div class="modal">
-        <div class="modal-header">
-          <h2 id="gmailTitle">Live Gmail Sync (bookings@rrcabschennai.com)</h2>
-          <button class="icon-close" data-close="gmailModal" aria-label="Close">×</button>
-        </div>
-        <form id="gmailForm" class="modal-body">
-          <div class="setup-steps">
-            <p><strong>One-time 2-minute setup (100% free via Google Workspace):</strong></p>
-            <ol>
-              <li>
-                Open <a href="https://script.google.com/" target="_blank" rel="noreferrer">script.google.com</a> signed in as <code>bookings@rrcabschennai.com</code> and click <strong>New project</strong>.
-              </li>
-              <li>
-                Click <strong>Copy Apps Script Code</strong> below, replace everything in <code>Code.gs</code>, and click Save.
-              </li>
-              <li>
-                Click <strong>Deploy → New deployment → Web app</strong>. Set <em>Execute as</em>: <strong>Me</strong>, and <em>Who has access</em>: <strong>Anyone</strong>, then click <strong>Deploy</strong> and copy the Web App URL.
-              </li>
-              <li>Paste your Web App URL below and click <strong>Save &amp; Sync Now</strong>.</li>
-            </ol>
-            <button type="button" id="btnCopyGs" class="btn btn-sm btn-outline">
-              📋 Copy Apps Script Code
-            </button>
-          </div>
-
-          <div class="form-grid" style="margin-top: 12px;">
-            <label class="field span-2">
-              <span>Google Apps Script Web App URL *</span>
-              <input
-                type="url"
-                id="gScriptUrl"
-                class="input"
-                required
-                placeholder="https://script.google.com/macros/s/AKfycb.../exec"
-              />
-            </label>
-            <label class="field span-2">
-              <span>Sync Key (must match SYNC_KEY in script)</span>
-              <input
-                type="text"
-                id="gSyncKey"
-                class="input"
-                required
-                placeholder="rrcabs2026"
-              />
-            </label>
-          </div>
-
-          <div class="modal-footer">
-            <button type="button" class="btn btn-outline" data-close="gmailModal">Cancel</button>
-            <button type="submit" class="btn btn-primary" id="btnSaveSync">Save &amp; Sync Now</button>
-          </div>
-        </form>
-      </div>
-    </div>
 
     <!-- Modal: Add / Edit Booking -->
     <div id="bookingModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
@@ -233,6 +136,7 @@
         </div>
         <form id="bookingForm" class="modal-body">
           <input type="hidden" id="fId" />
+          <input type="hidden" id="fGmailUrl" />
           <div class="form-grid">
             <label class="field">
               <span>Customer Name *</span>
@@ -243,26 +147,37 @@
               <input type="tel" id="fPhone" class="input" required placeholder="e.g. +91 98400 12345" />
             </label>
             <label class="field">
-              <span>Email</span>
-              <input type="email" id="fEmail" class="input" placeholder="optional" />
-            </label>
-            <label class="field">
               <span>Source</span>
               <select id="fSource" class="input">
-                <option value="whatsapp">WhatsApp Business</option>
-                <option value="gmail">Gmail (Workspace)</option>
-                <option value="phone">Phone / Walk-in</option>
+                <option value="whatsapp">WhatsApp</option>
+                <option value="gmail">Gmail</option>
+                <option value="phone">Phone</option>
               </select>
             </label>
             <label class="field">
               <span>Status</span>
               <select id="fStatus" class="input">
                 <option value="enquiry">New Enquiry</option>
-                <option value="confirmed">Confirmed Booking</option>
-                <option value="in-progress">In Progress</option>
+                <option value="confirmed">Confirmed</option>
                 <option value="completed">Completed</option>
                 <option value="cancelled">Cancelled</option>
               </select>
+            </label>
+            <label class="field">
+              <span>Pickup Location *</span>
+              <input type="text" id="fPickup" class="input" required placeholder="e.g. Chennai Airport (MAA)" />
+            </label>
+            <label class="field">
+              <span>Drop / Route *</span>
+              <input type="text" id="fDrop" class="input" required placeholder="e.g. Kottivakkam" />
+            </label>
+            <label class="field">
+              <span>Pickup Date</span>
+              <input type="date" id="fDate" class="input" />
+            </label>
+            <label class="field">
+              <span>Pickup Time</span>
+              <input type="time" id="fTime" class="input" />
             </label>
             <label class="field">
               <span>Vehicle</span>
@@ -277,39 +192,11 @@
               </select>
             </label>
             <label class="field">
-              <span>Pickup Location *</span>
-              <input type="text" id="fPickup" class="input" required placeholder="e.g. Chennai Airport (MAA)" />
-            </label>
-            <label class="field">
-              <span>Drop / Route *</span>
-              <input type="text" id="fDrop" class="input" required placeholder="e.g. Kottivakkam / Pondicherry" />
-            </label>
-            <label class="field">
-              <span>Pickup Date</span>
-              <input type="date" id="fDate" class="input" />
-            </label>
-            <label class="field">
-              <span>Pickup Time</span>
-              <input type="time" id="fTime" class="input" />
-            </label>
-            <label class="field">
-              <span>Quoted / Agreed Fare (₹)</span>
+              <span>Fare (₹)</span>
               <input type="number" id="fFare" class="input" min="0" step="50" placeholder="e.g. 2200" />
             </label>
             <label class="field">
-              <span>Service Type</span>
-              <select id="fService" class="input">
-                <option value="Airport Transfer">Airport Transfer</option>
-                <option value="Railway Transfer">Railway Transfer</option>
-                <option value="Local Rental">Local Rental</option>
-                <option value="Outstation Trip">Outstation Trip</option>
-                <option value="Temple / Tour">Temple / Tour</option>
-                <option value="Corporate">Corporate</option>
-                <option value="Wedding / Event">Wedding / Event</option>
-              </select>
-            </label>
-            <label class="field">
-              <span>Assigned Driver</span>
+              <span>Driver Name</span>
               <input type="text" id="fDriver" class="input" placeholder="e.g. Murugan" />
             </label>
             <label class="field">
@@ -317,13 +204,16 @@
               <input type="text" id="fCabNo" class="input" placeholder="e.g. TN 07 CX 1234" />
             </label>
             <label class="field span-2">
-              <span>Notes / Flight No. / Special Instructions</span>
-              <textarea id="fNotes" class="input textarea" rows="3" placeholder="Flight number, placard name, toll/permit notes..."></textarea>
+              <span>Notes</span>
+              <textarea id="fNotes" class="input textarea" rows="2" placeholder="Flight no, advance paid, special instructions..."></textarea>
             </label>
           </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-outline" data-close="bookingModal">Cancel</button>
-            <button type="submit" class="btn btn-primary">Save</button>
+          <div class="modal-footer modal-footer-split">
+            <button type="button" id="btnDeleteModal" class="btn btn-danger-ghost hidden">Delete</button>
+            <div class="modal-footer-right">
+              <button type="button" class="btn btn-outline" data-close="bookingModal">Cancel</button>
+              <button type="submit" class="btn btn-primary">Save</button>
+            </div>
           </div>
         </form>
       </div>
@@ -333,28 +223,22 @@
     <div id="pasteModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pasteTitle">
       <div class="modal">
         <div class="modal-header">
-          <h2 id="pasteTitle">Paste WhatsApp or Email Message</h2>
+          <h2 id="pasteTitle">Paste WhatsApp or Email</h2>
           <button class="icon-close" data-close="pasteModal" aria-label="Close">×</button>
         </div>
         <div class="modal-body">
-          <p class="helper-text">
-            Paste any customer enquiry or confirmation from WhatsApp Business or Gmail. We'll automatically pull out the name, phone, route, date, time, vehicle, and fare.
-          </p>
           <textarea
             id="pasteInput"
             class="input textarea"
             rows="6"
-            placeholder="Example:
-Hi RR Cabs, need an Innova Crysta from Chennai Airport to Adyar on 18 Dec at 6:30 AM. Flight AI 429.
-Name: Karthik
-Phone: +91 98400 55667"
+            placeholder="Paste any WhatsApp or email booking request here..."
           ></textarea>
           <div class="paste-options">
             <label class="field-inline">
               <span>Source:</span>
               <select id="pasteSource" class="input select-sm">
-                <option value="whatsapp">WhatsApp Business</option>
-                <option value="gmail">Gmail (Workspace)</option>
+                <option value="whatsapp">WhatsApp</option>
+                <option value="gmail">Gmail</option>
               </select>
             </label>
             <label class="field-inline">
@@ -362,7 +246,7 @@ Phone: +91 98400 55667"
               <select id="pasteStatus" class="input select-sm">
                 <option value="auto">Auto-detect</option>
                 <option value="enquiry">New Enquiry</option>
-                <option value="confirmed">Confirmed Booking</option>
+                <option value="confirmed">Confirmed</option>
               </select>
             </label>
           </div>
@@ -372,6 +256,42 @@ Phone: +91 98400 55667"
             <button type="button" class="btn btn-primary" id="btnParseUse">Review &amp; Save →</button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Modal: Gmail Sync Setup -->
+    <div id="gmailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gmailTitle">
+      <div class="modal">
+        <div class="modal-header">
+          <h2 id="gmailTitle">Gmail Sync Setup</h2>
+          <button class="icon-close" data-close="gmailModal" aria-label="Close">×</button>
+        </div>
+        <form id="gmailForm" class="modal-body">
+          <div class="setup-steps">
+            <p><strong>Connect bookings@rrcabschennai.com (one-time):</strong></p>
+            <ol>
+              <li>Open <a href="https://script.google.com/" target="_blank" rel="noreferrer">script.google.com</a> → <strong>New project</strong>.</li>
+              <li>Click <strong>Copy Apps Script</strong> below, paste into <code>Code.gs</code>, and save.</li>
+              <li><strong>Deploy → New deployment → Web app</strong> (Execute as: <strong>Me</strong>, Access: <strong>Anyone</strong>).</li>
+              <li>Paste the Web App URL below and click <strong>Save &amp; Sync</strong>.</li>
+            </ol>
+            <button type="button" id="btnCopyGs" class="btn btn-sm btn-outline">📋 Copy Apps Script</button>
+          </div>
+          <div class="form-grid" style="margin-top: 12px;">
+            <label class="field span-2">
+              <span>Web App URL *</span>
+              <input type="url" id="gScriptUrl" class="input" required placeholder="https://script.google.com/macros/s/.../exec" />
+            </label>
+            <label class="field span-2">
+              <span>Sync Key</span>
+              <input type="text" id="gSyncKey" class="input" required placeholder="rrcabs2026" />
+            </label>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline" data-close="gmailModal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save &amp; Sync</button>
+          </div>
+        </form>
       </div>
     </div>
 

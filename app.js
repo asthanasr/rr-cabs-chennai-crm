@@ -5,15 +5,8 @@
   const STATUS_LABELS = {
     enquiry: "New Enquiry",
     confirmed: "Confirmed",
-    "in-progress": "In Progress",
     completed: "Completed",
     cancelled: "Cancelled",
-  };
-
-  const SOURCE_LABELS = {
-    gmail: "Gmail",
-    whatsapp: "WhatsApp",
-    phone: "Phone",
   };
 
   const VEHICLE_PATTERNS = [
@@ -42,7 +35,7 @@
     if (!iso) return "TBD";
     const d = new Date(iso + "T00:00:00");
     if (isNaN(d.getTime())) return iso;
-    return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+    return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
   };
 
   const formatTime12 = (t) => {
@@ -58,8 +51,7 @@
   const cleanPhone = (p) => String(p || "").replace(/[^\d+]/g, "");
   const waDigits = (p) => {
     const digits = String(p || "").replace(/\D/g, "");
-    if (digits.length === 10) return "91" + digits;
-    return digits;
+    return digits.length === 10 ? "91" + digits : digits;
   };
 
   const escapeHtml = (str) =>
@@ -89,42 +81,33 @@
   }
 
   let bookings = loadBookings();
-  let rightTab = "active";
+  let rightTab = "confirmed";
+  let sourceTab = "all";
+  let topMode = null; // null | "enquiries" | "confirmed"
+  let onlyToday = false;
 
-  // Elements
+  const splitBoardEl = document.getElementById("splitBoard");
+  const paneEnquiriesEl = document.getElementById("paneEnquiries");
+  const paneBookingsEl = document.getElementById("paneBookings");
   const enquiriesListEl = document.getElementById("enquiriesList");
   const enquiriesEmptyEl = document.getElementById("enquiriesEmpty");
   const bookingsListEl = document.getElementById("bookingsList");
   const bookingsEmptyEl = document.getElementById("bookingsEmpty");
   const searchEl = document.getElementById("searchInput");
-  const sourceEl = document.getElementById("sourceFilter");
-  const dateEl = document.getElementById("dateFilter");
   const toastEl = document.getElementById("toast");
 
   function showToast(msg) {
     toastEl.textContent = msg;
     toastEl.classList.remove("hidden");
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => toastEl.classList.add("hidden"), 2600);
+    showToast._t = setTimeout(() => toastEl.classList.add("hidden"), 2500);
   }
 
-  function matchesGlobalFilters(b, today, q, src, df) {
+  function matchesGlobalFilters(b, today, q, src) {
     if (src !== "all" && b.source !== src) return false;
-    if (df === "today" && b.date !== today) return false;
-    if (df === "upcoming" && (!b.date || b.date < today)) return false;
+    if (onlyToday && b.date !== today) return false;
     if (q) {
-      const hay = [
-        b.name,
-        b.phone,
-        b.email,
-        b.pickup,
-        b.drop,
-        b.vehicle,
-        b.driver,
-        b.cabNo,
-        b.service,
-        b.notes,
-      ]
+      const hay = [b.name, b.phone, b.email, b.pickup, b.drop, b.vehicle, b.driver, b.cabNo, b.notes]
         .join(" ")
         .toLowerCase();
       if (!hay.includes(q)) return false;
@@ -139,49 +122,53 @@
     return (a.time || "23:59").localeCompare(b.time || "23:59");
   }
 
+  function updateTopButtonsUI() {
+    document.getElementById("topBtnEnquiries").classList.toggle("active", topMode === "enquiries");
+    document.getElementById("topBtnConfirmed").classList.toggle("active", topMode === "confirmed");
+    document.getElementById("topBtnToday").classList.toggle("active", onlyToday);
+
+    const showEnquiries = topMode !== "confirmed";
+    const showBookings = topMode !== "enquiries";
+
+    paneEnquiriesEl.classList.toggle("hidden", !showEnquiries);
+    paneBookingsEl.classList.toggle("hidden", !showBookings);
+    splitBoardEl.classList.toggle("single-pane", topMode !== null);
+  }
+
   function render() {
     const today = todayISO();
-    const counts = {
-      enquiry: 0,
-      confirmed: 0,
-      "in-progress": 0,
-      completed: 0,
-      cancelled: 0,
-    };
+    const counts = { enquiry: 0, confirmed: 0, completed: 0, cancelled: 0 };
+    const sourceCounts = { all: bookings.length, whatsapp: 0, gmail: 0 };
     let todayCount = 0;
-    let activeValue = 0;
 
     for (const b of bookings) {
-      if (counts[b.status] !== undefined) counts[b.status]++;
-      if (b.date === today && b.status !== "cancelled") todayCount++;
-      if (b.status === "confirmed" || b.status === "in-progress" || b.status === "completed") {
-        activeValue += Number(b.fare) || 0;
-      }
+      const st = b.status === "in-progress" ? "confirmed" : b.status;
+      if (counts[st] !== undefined) counts[st]++;
+      if (b.date === today && st !== "cancelled") todayCount++;
+      if (b.source === "whatsapp") sourceCounts.whatsapp++;
+      if (b.source === "gmail") sourceCounts.gmail++;
     }
-
-    const activeCount = counts.confirmed + counts["in-progress"];
-    const nonEnquiryTotal = bookings.length - counts.enquiry;
 
     document.getElementById("statEnquiries").textContent = counts.enquiry;
     document.getElementById("statConfirmed").textContent = counts.confirmed;
     document.getElementById("statToday").textContent = todayCount;
-    document.getElementById("statRevenue").textContent = formatINR(activeValue) || "₹0";
+
+    document.getElementById("src-all").textContent = sourceCounts.all;
+    document.getElementById("src-whatsapp").textContent = sourceCounts.whatsapp;
+    document.getElementById("src-gmail").textContent = sourceCounts.gmail;
 
     document.getElementById("cnt-enquiry").textContent = counts.enquiry;
-    document.getElementById("cnt-bookings-total").textContent = nonEnquiryTotal;
-    document.getElementById("cnt-active").textContent = activeCount;
     document.getElementById("cnt-confirmed").textContent = counts.confirmed;
-    document.getElementById("cnt-in-progress").textContent = counts["in-progress"];
     document.getElementById("cnt-completed").textContent = counts.completed;
     document.getElementById("cnt-cancelled").textContent = counts.cancelled;
 
-    const q = searchEl.value.trim().toLowerCase();
-    const src = sourceEl.value;
-    const df = dateEl.value;
+    updateTopButtonsUI();
 
-    // LEFT COLUMN: Enquiries
+    const q = searchEl.value.trim().toLowerCase();
+    const src = sourceTab;
+
     const enquiries = bookings
-      .filter((b) => b.status === "enquiry" && matchesGlobalFilters(b, today, q, src, df))
+      .filter((b) => b.status === "enquiry" && matchesGlobalFilters(b, today, q, src))
       .sort(sortByPickup);
 
     if (!enquiries.length) {
@@ -192,13 +179,11 @@
       enquiriesListEl.innerHTML = enquiries.map(renderCard).join("");
     }
 
-    // RIGHT COLUMN: Confirmed / Active / Completed / Cancelled
     const rightItems = bookings
       .filter((b) => {
-        if (b.status === "enquiry") return false;
-        if (rightTab === "active" && !["confirmed", "in-progress"].includes(b.status)) return false;
-        if (rightTab !== "active" && b.status !== rightTab) return false;
-        return matchesGlobalFilters(b, today, q, src, df);
+        const st = b.status === "in-progress" ? "confirmed" : b.status;
+        if (st === "enquiry" || st !== rightTab) return false;
+        return matchesGlobalFilters(b, today, q, src);
       })
       .sort(sortByPickup);
 
@@ -228,56 +213,56 @@
     return encodeURIComponent(lines.join("\n"));
   }
 
-  function nextStatusAction(b) {
-    if (b.status === "enquiry") return { status: "confirmed", label: "Confirm →" };
-    if (b.status === "confirmed" || b.status === "in-progress") {
-      return { status: "completed", label: "Close Trip" };
-    }
-    return null;
+  function buildGmailHref(b) {
+    if (b.gmailUrl) return b.gmailUrl;
+    const q = b.email || b.name;
+    return `https://mail.google.com/mail/u/0/#search/${encodeURIComponent(q)}`;
   }
 
   function renderCard(b) {
-    const next = nextStatusAction(b);
     const waHref = b.phone ? `https://wa.me/${waDigits(b.phone)}?text=${buildWhatsAppMsg(b)}` : "";
     const telHref = b.phone ? `tel:${cleanPhone(b.phone)}` : "";
+    const gmailHref = b.source === "gmail" ? buildGmailHref(b) : "";
+    const actionBtn =
+      b.status === "enquiry"
+        ? `<button class="btn btn-sm btn-primary" data-act="status" data-next="confirmed">Confirm →</button>`
+        : b.status === "confirmed" || b.status === "in-progress"
+          ? `<button class="btn btn-sm btn-primary" data-act="status" data-next="completed">Close Trip</button>`
+          : "";
 
     return `
       <article class="booking-card" data-id="${escapeHtml(b.id)}">
         <div class="card-head">
-          <div class="card-title-row">
-            <span class="customer-name">${escapeHtml(b.name)}</span>
-            <span class="pill status-${escapeHtml(b.status)}">${escapeHtml(STATUS_LABELS[b.status] || b.status)}</span>
-            <span class="pill source-${escapeHtml(b.source)}">${b.source === "gmail" ? "✉️" : b.source === "whatsapp" ? "💬" : "📞"} ${escapeHtml(SOURCE_LABELS[b.source] || b.source)}</span>
-          </div>
-          ${b.fare ? `<div class="fare">${escapeHtml(formatINR(b.fare))}</div>` : `<div class="fare-tbd">Fare TBD</div>`}
+          <span class="customer-name">${escapeHtml(b.name)}</span>
+          ${b.fare ? `<span class="fare">${escapeHtml(formatINR(b.fare))}</span>` : ""}
         </div>
 
         <div class="route-line">
-          ${escapeHtml(b.pickup)} <span style="color:var(--text-muted)">→</span> ${escapeHtml(b.drop)}
+          ${escapeHtml(b.pickup)} → ${escapeHtml(b.drop)}
         </div>
 
         <div class="meta-row">
           <span>📅 <strong>${escapeHtml(formatDateShort(b.date))}</strong> ${b.time ? escapeHtml(formatTime12(b.time)) : ""}</span>
           <span>🚘 <strong>${escapeHtml(b.vehicle || "TBD")}</strong></span>
-          <span>📞 <strong>${escapeHtml(b.phone || "No phone")}</strong></span>
-          ${b.driver ? `<span>🧑 Driver: <strong>${escapeHtml(b.driver)}</strong>${b.cabNo ? ` (${escapeHtml(b.cabNo)})` : ""}</span>` : b.cabNo ? `<span>🪪 Cab: <strong>${escapeHtml(b.cabNo)}</strong></span>` : ""}
+          ${b.phone ? `<span>📞 <strong>${escapeHtml(b.phone)}</strong></span>` : ""}
+          ${b.driver ? `<span>🧑 <strong>${escapeHtml(b.driver)}</strong></span>` : ""}
         </div>
 
-        ${b.notes ? `<div class="notes-line">${escapeHtml(b.notes)}</div>` : ""}
+        ${b.notes ? `<div class="notes-line" title="${escapeHtml(b.notes)}">${escapeHtml(b.notes)}</div>` : ""}
 
         <div class="card-actions">
           ${telHref ? `<a class="btn btn-sm btn-call" href="${telHref}">Call</a>` : ""}
           ${waHref ? `<a class="btn btn-sm btn-wa" href="${waHref}" target="_blank" rel="noreferrer">WhatsApp</a>` : ""}
+          ${gmailHref ? `<a class="btn btn-sm btn-gmail" href="${escapeHtml(gmailHref)}" target="_blank" rel="noreferrer">✉️ Gmail</a>` : `<span class="source-tag">${b.source === "whatsapp" ? "💬 WhatsApp" : "📞 Phone"}</span>`}
           <button class="btn btn-sm btn-outline" data-act="edit">Edit</button>
-          <button class="btn btn-sm btn-danger-ghost" data-act="delete">Delete</button>
           <span class="spacer"></span>
-          ${next ? `<button class="btn btn-sm btn-primary" data-act="status" data-next="${next.status}">${next.label}</button>` : ""}
+          ${actionBtn}
         </div>
       </article>
     `;
   }
 
-  // Modal helpers
+  // Modals
   function openModal(id) {
     document.getElementById(id).classList.remove("hidden");
   }
@@ -287,24 +272,23 @@
 
   function fillForm(b = {}) {
     document.getElementById("fId").value = b.id || "";
+    document.getElementById("fGmailUrl").value = b.gmailUrl || "";
     document.getElementById("fName").value = b.name || "";
     document.getElementById("fPhone").value = b.phone || "";
-    document.getElementById("fEmail").value = b.email || "";
     document.getElementById("fSource").value = b.source || "whatsapp";
-    document.getElementById("fStatus").value = b.status || "enquiry";
+    document.getElementById("fStatus").value = b.status === "in-progress" ? "confirmed" : b.status || "enquiry";
     document.getElementById("fVehicle").value = b.vehicle || "Sedan (Dzire / Etios)";
     document.getElementById("fPickup").value = b.pickup || "";
     document.getElementById("fDrop").value = b.drop || "";
     document.getElementById("fDate").value = b.date || "";
     document.getElementById("fTime").value = b.time || "";
     document.getElementById("fFare").value = b.fare || "";
-    document.getElementById("fService").value = b.service || "Airport Transfer";
     document.getElementById("fDriver").value = b.driver || "";
     document.getElementById("fCabNo").value = b.cabNo || "";
     document.getElementById("fNotes").value = b.notes || "";
+    document.getElementById("btnDeleteModal").classList.toggle("hidden", !b.id);
   }
 
-  // Smart WhatsApp / Email parser
   function parseMessage(raw, sourceOverride, statusOverride) {
     const text = String(raw || "").trim();
     const out = {
@@ -313,14 +297,13 @@
       email: "",
       source: sourceOverride || "whatsapp",
       status: "enquiry",
-      service: "Airport Transfer",
       pickup: "",
       drop: "",
       date: "",
       time: "",
       vehicle: "Sedan (Dzire / Etios)",
       fare: "",
-      notes: text.slice(0, 280),
+      notes: text.slice(0, 220),
     };
 
     const phoneMatch = text.match(/(\+?\d[\d\s\-]{8,14}\d)/);
@@ -329,7 +312,9 @@
     const emailMatch = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
     if (emailMatch) out.email = emailMatch[0];
 
-    const nameMatch = text.match(/(?:name|passenger|client)\s*[:\-]\s*([^\n,]+)/i);
+    const nameMatch = text.match(
+      /(?:name|passenger|client)\s*[:\-]\s*([^\n,]+?)(?=\s+(?:phone|mobile|tel|email|from|to|pick|drop|date|on|at)\b|$|\n)/i,
+    );
     if (nameMatch) out.name = nameMatch[1].trim();
 
     for (const vp of VEHICLE_PATTERNS) {
@@ -376,13 +361,6 @@
     if (pu) out.pickup = pu[1].trim();
     if (dr) out.drop = dr[1].trim();
 
-    if (/airport|maa|blr|del|flight/i.test(text)) out.service = "Airport Transfer";
-    else if (/railway|station|central|egmore|tambaram/i.test(text)) out.service = "Railway Transfer";
-    else if (/temple|tirupati|kanchipuram|chidambaram|rameswaram|darshan/i.test(text)) out.service = "Temple / Tour";
-    else if (/wedding|event|marriage/i.test(text)) out.service = "Wedding / Event";
-    else if (/pondicherry|vellore|mahabalipuram|outstation|madurai|trichy|thanjavur/i.test(text)) out.service = "Outstation Trip";
-    else if (/corporate|office|staff|monthly/i.test(text)) out.service = "Corporate";
-
     if (statusOverride && statusOverride !== "auto") {
       out.status = statusOverride;
     } else if (/confirm|advance paid|booked|order\s*#|payment received/i.test(text)) {
@@ -414,12 +392,44 @@
       <div><strong>Drop:</strong> ${escapeHtml(parsed.drop || "—")}</div>
       <div><strong>Date / Time:</strong> ${escapeHtml(parsed.date || "—")} ${escapeHtml(parsed.time || "")}</div>
       <div><strong>Vehicle:</strong> ${escapeHtml(parsed.vehicle)}</div>
-      <div><strong>Fare:</strong> ${parsed.fare ? escapeHtml(formatINR(parsed.fare)) : "—"}</div>
-      <div><strong>Status:</strong> ${escapeHtml(STATUS_LABELS[parsed.status])}</div>
     `;
   }
 
-  // Event bindings
+  // Top filter buttons: each works individually on tap
+  document.getElementById("topBtnEnquiries").addEventListener("click", () => {
+    topMode = topMode === "enquiries" ? null : "enquiries";
+    render();
+  });
+
+  document.getElementById("topBtnConfirmed").addEventListener("click", () => {
+    if (topMode === "confirmed") {
+      topMode = null;
+    } else {
+      topMode = "confirmed";
+      rightTab = "confirmed";
+      document.querySelectorAll("#rightTabs .tab").forEach((t) => {
+        t.classList.toggle("active", t.dataset.status === "confirmed");
+      });
+    }
+    render();
+  });
+
+  document.getElementById("topBtnToday").addEventListener("click", () => {
+    onlyToday = !onlyToday;
+    render();
+  });
+
+  // Source tabs (All / WhatsApp / Gmail)
+  document.getElementById("sourceTabs").addEventListener("click", (e) => {
+    const btn = e.target.closest(".tab");
+    if (!btn) return;
+    document.querySelectorAll("#sourceTabs .tab").forEach((t) => t.classList.remove("active"));
+    btn.classList.add("active");
+    sourceTab = btn.dataset.source;
+    render();
+  });
+
+  // Right column tabs
   document.getElementById("rightTabs").addEventListener("click", (e) => {
     const btn = e.target.closest(".tab");
     if (!btn) return;
@@ -430,19 +440,16 @@
   });
 
   searchEl.addEventListener("input", render);
-  sourceEl.addEventListener("change", render);
-  dateEl.addEventListener("change", render);
 
-  const openNewWithStatus = (status) => {
-    document.getElementById("modalTitle").textContent =
-      status === "confirmed" ? "New Confirmed Booking" : "New Enquiry";
-    fillForm({ source: "whatsapp", status, date: todayISO() });
+  document.getElementById("btnNew").addEventListener("click", () => {
+    document.getElementById("modalTitle").textContent = "New Booking / Enquiry";
+    fillForm({
+      source: sourceTab === "gmail" ? "gmail" : "whatsapp",
+      status: topMode === "confirmed" ? "confirmed" : "enquiry",
+      date: todayISO(),
+    });
     openModal("bookingModal");
-  };
-
-  document.getElementById("btnNew").addEventListener("click", () => openNewWithStatus("enquiry"));
-  document.getElementById("btnAddEnquiry").addEventListener("click", () => openNewWithStatus("enquiry"));
-  document.getElementById("btnAddConfirmed").addEventListener("click", () => openNewWithStatus("confirmed"));
+  });
 
   document.getElementById("btnPaste").addEventListener("click", () => {
     document.getElementById("pasteInput").value = "";
@@ -474,11 +481,15 @@
   document.getElementById("bookingForm").addEventListener("submit", (e) => {
     e.preventDefault();
     const id = document.getElementById("fId").value || `b-${Date.now()}`;
+    const idx = bookings.findIndex((b) => b.id === id);
+    const existing = idx >= 0 ? bookings[idx] : {};
+
     const item = {
+      ...existing,
       id,
+      gmailUrl: document.getElementById("fGmailUrl").value || existing.gmailUrl || "",
       name: document.getElementById("fName").value.trim(),
       phone: document.getElementById("fPhone").value.trim(),
-      email: document.getElementById("fEmail").value.trim(),
       source: document.getElementById("fSource").value,
       status: document.getElementById("fStatus").value,
       vehicle: document.getElementById("fVehicle").value,
@@ -487,16 +498,13 @@
       date: document.getElementById("fDate").value,
       time: document.getElementById("fTime").value,
       fare: Number(document.getElementById("fFare").value) || 0,
-      service: document.getElementById("fService").value,
       driver: document.getElementById("fDriver").value.trim(),
       cabNo: document.getElementById("fCabNo").value.trim(),
       notes: document.getElementById("fNotes").value.trim(),
-      createdAt: new Date().toISOString(),
+      createdAt: existing.createdAt || new Date().toISOString(),
     };
 
-    const idx = bookings.findIndex((b) => b.id === id);
     if (idx >= 0) {
-      item.createdAt = bookings[idx].createdAt || item.createdAt;
       bookings[idx] = item;
       showToast("Updated");
     } else {
@@ -506,6 +514,19 @@
     saveBookings(bookings);
     closeModal("bookingModal");
     render();
+  });
+
+  document.getElementById("btnDeleteModal").addEventListener("click", () => {
+    const id = document.getElementById("fId").value;
+    const idx = bookings.findIndex((b) => b.id === id);
+    if (idx < 0) return;
+    if (confirm(`Delete booking for ${bookings[idx].name}?`)) {
+      bookings.splice(idx, 1);
+      saveBookings(bookings);
+      closeModal("bookingModal");
+      showToast("Deleted");
+      render();
+    }
   });
 
   const handleCardAction = (e) => {
@@ -526,13 +547,6 @@
       saveBookings(bookings);
       showToast(`Moved to ${STATUS_LABELS[btn.dataset.next]}`);
       render();
-    } else if (act === "delete") {
-      if (confirm(`Delete booking for ${bookings[idx].name}?`)) {
-        bookings.splice(idx, 1);
-        saveBookings(bookings);
-        showToast("Deleted");
-        render();
-      }
     }
   };
 
@@ -574,27 +588,25 @@
     if (action === "gmail-settings") {
       openGmailSettings();
     } else if (action === "export-csv") {
-      const headers = ["Name", "Phone", "Email", "Source", "Status", "Service", "Pickup", "Drop", "Date", "Time", "Vehicle", "Fare (INR)", "Driver", "Cab No", "Notes"];
+      const headers = ["Name", "Phone", "Source", "Status", "Pickup", "Drop", "Date", "Time", "Vehicle", "Fare (INR)", "Driver", "Cab No", "Notes"];
       const rows = bookings.map((b) =>
-        [b.name, b.phone, b.email, b.source, b.status, b.service, b.pickup, b.drop, b.date, b.time, b.vehicle, b.fare, b.driver, b.cabNo, b.notes]
+        [b.name, b.phone, b.source, b.status, b.pickup, b.drop, b.date, b.time, b.vehicle, b.fare, b.driver, b.cabNo, b.notes]
           .map((v) => `"${String(v || "").replace(/"/g, '""')}"`)
           .join(","),
       );
       downloadFile(`rr-cabs-bookings-${todayISO()}.csv`, [headers.join(","), ...rows].join("\n"), "text/csv");
-      showToast("Exported CSV for Excel");
+      showToast("Exported CSV");
     } else if (action === "export-json") {
       downloadFile(`rr-cabs-backup-${todayISO()}.json`, JSON.stringify(bookings, null, 2), "application/json");
       showToast("Backup downloaded");
     } else if (action === "import-json") {
       document.getElementById("importFileInput").click();
-    } else if (action === "print") {
-      window.print();
     } else if (action === "reset-demo") {
-      if (confirm("Reload initial bookings from Gmail seed? This replaces current unsaved changes.")) {
+      if (confirm("Reset bookings to initial Gmail seed?")) {
         bookings = Array.isArray(window.INITIAL_BOOKINGS) ? [...window.INITIAL_BOOKINGS] : [];
         saveBookings(bookings);
         render();
-        showToast("Reloaded initial Gmail bookings");
+        showToast("Reset to Gmail seed");
       }
     }
   });
@@ -627,25 +639,11 @@
     } catch {
       // ignore
     }
-    return { url: "", key: "rrcabs2026", lastSynced: "" };
+    return { url: "", key: "rrcabs2026" };
   }
 
   function saveGmailConfig(cfg) {
     localStorage.setItem(GMAIL_CFG_KEY, JSON.stringify(cfg));
-  }
-
-  function updateFooterSyncStatus() {
-    const el = document.getElementById("syncStatusFooter");
-    if (!el) return;
-    const cfg = loadGmailConfig();
-    if (cfg.lastSynced) {
-      const dt = new Date(cfg.lastSynced);
-      el.textContent = `Gmail synced: ${dt.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`;
-    } else if (cfg.url) {
-      el.textContent = "Gmail bridge configured · Click 🔄 Sync Gmail";
-    } else {
-      el.textContent = "Gmail: Initial seed loaded · Click 🔄 Sync Gmail to connect";
-    }
   }
 
   function openGmailSettings() {
@@ -663,7 +661,6 @@
     }
 
     const btn = document.getElementById("btnSyncGmail");
-    const origText = btn ? btn.textContent : "";
     if (btn) {
       btn.disabled = true;
       btn.textContent = "⏳ Syncing...";
@@ -674,7 +671,11 @@
       const fetchUrl = `${cfg.url}${sep}key=${encodeURIComponent(cfg.key || "")}`;
       const res = await fetch(fetchUrl);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
+      const rawText = await res.text();
+      if (rawText.trim().startsWith("<")) {
+        throw new Error("Apps Script returned a login page — deploy Web App with 'Who has access: Anyone'");
+      }
+      const data = JSON.parse(rawText);
       if (!data.ok) throw new Error(data.error || "Sync failed");
 
       const incoming = Array.isArray(data.bookings) ? data.bookings : [];
@@ -689,52 +690,40 @@
       }
 
       if (added > 0) saveBookings(bookings);
-      cfg.lastSynced = data.syncedAt || new Date().toISOString();
-      saveGmailConfig(cfg);
-      updateFooterSyncStatus();
       render();
-      showToast(added > 0 ? `Synced ${added} new email${added > 1 ? "s" : ""} from Gmail` : "Gmail up to date (0 new)");
+      showToast(added > 0 ? `Synced ${added} booking${added > 1 ? "s" : ""}` : "No new bookings");
     } catch (err) {
-      showToast(`Gmail sync failed: ${err.message || "Check URL & permissions"}`);
+      showToast(`Sync failed: ${err.message || "Check URL"}`);
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.textContent = origText || "🔄 Sync Gmail";
+        btn.textContent = "🔄 Sync Gmail";
       }
     }
   }
 
-  const btnSyncGmail = document.getElementById("btnSyncGmail");
-  if (btnSyncGmail) btnSyncGmail.addEventListener("click", syncFromGmail);
+  document.getElementById("btnSyncGmail").addEventListener("click", syncFromGmail);
 
-  const btnCopyGs = document.getElementById("btnCopyGs");
-  if (btnCopyGs) {
-    btnCopyGs.addEventListener("click", async () => {
-      try {
-        const res = await fetch("./google-apps-script.gs");
-        const code = await res.text();
-        await navigator.clipboard.writeText(code);
-        showToast("Apps Script code copied!");
-      } catch {
-        showToast("Open google-apps-script.gs to copy the script");
-      }
-    });
-  }
+  document.getElementById("btnCopyGs").addEventListener("click", async () => {
+    try {
+      const res = await fetch("./google-apps-script.gs");
+      const code = await res.text();
+      await navigator.clipboard.writeText(code);
+      showToast("Apps Script copied!");
+    } catch {
+      showToast("Open google-apps-script.gs to copy");
+    }
+  });
 
-  const gmailForm = document.getElementById("gmailForm");
-  if (gmailForm) {
-    gmailForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const url = document.getElementById("gScriptUrl").value.trim();
-      const key = document.getElementById("gSyncKey").value.trim();
-      const prev = loadGmailConfig();
-      saveGmailConfig({ ...prev, url, key });
-      closeModal("gmailModal");
-      await syncFromGmail();
-    });
-  }
+  document.getElementById("gmailForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const url = document.getElementById("gScriptUrl").value.trim();
+    const key = document.getElementById("gSyncKey").value.trim();
+    saveGmailConfig({ url, key });
+    closeModal("gmailModal");
+    await syncFromGmail();
+  });
 
-  updateFooterSyncStatus();
   render();
 
   // PWA Service Worker & Android Install Prompt
@@ -759,7 +748,6 @@
       const { outcome } = await deferredInstallPrompt.userChoice;
       if (outcome === "accepted") {
         btnInstall.classList.add("hidden");
-        showToast("Installing RR Cabs CRM...");
       }
       deferredInstallPrompt = null;
     });

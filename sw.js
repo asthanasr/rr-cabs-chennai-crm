@@ -1,4 +1,4 @@
-const CACHE_NAME = "rr-cabs-crm-v2";
+const CACHE_NAME = "rr-cabs-crm-v5";
 const ASSETS = [
   "./",
   "./index.html",

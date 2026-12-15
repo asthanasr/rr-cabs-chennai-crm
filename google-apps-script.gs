@@ -1,11 +1,8 @@
 /**
  * RR Cabs Chennai — Gmail Sync Bridge (Google Apps Script)
- * Deploy as Web App:
- *   Execute as: Me (bookings@rrcabschennai.com)
- *   Who has access: Anyone
+ * Only pulls cab booking confirmations and trip enquiry emails.
  */
 
-// Change this secret key to any password you like, and enter the same key in the app's Gmail Sync Settings.
 var SYNC_KEY = "rrcabs2026";
 var DAYS_BACK = 14;
 var MAX_THREADS = 30;
@@ -18,9 +15,9 @@ function doGet(e) {
     }
 
     var query =
-      'in:inbox newer_than:' +
+      "in:inbox newer_than:" +
       DAYS_BACK +
-      'd -from:indusind -from:razorpay -from:meta -from:squarespace -from:accounts.google.com -from:googleplay-noreply -from:workspace-noreply';
+      "d -category:promotions -category:social -from:noreply -from:no-reply -from:mailer-daemon -from:indusind -from:icicibank -from:razorpay -from:odoo.com";
 
     var threads = GmailApp.search(query, 0, MAX_THREADS);
     var bookings = [];
@@ -35,13 +32,12 @@ function doGet(e) {
       var subject = thread.getFirstMessageSubject() || "";
       var fromRaw = firstMsg.getFrom() || "";
       var body = (lastMsg.getPlainBody() || firstMsg.getPlainBody() || "").slice(0, 4000);
-      var combined = subject + "\n" + fromRaw + "\n" + body;
 
-      // Keep emails that look like cab bookings or trip enquiries
-      if (!isCabBookingEmail(combined, fromRaw)) continue;
+      if (!isCabBookingEmail(subject, fromRaw, body)) continue;
 
-      var parsed = parseEmailToBooking(thread.getId(), subject, fromRaw, body, lastMsg.getDate());
-      bookings.push(parsed);
+      bookings.push(
+        parseEmailToBooking(thread.getId(), subject, fromRaw, body, lastMsg.getDate())
+      );
     }
 
     return jsonResponse(
@@ -58,23 +54,47 @@ function doGet(e) {
   }
 }
 
-function isCabBookingEmail(text, fromRaw) {
-  if (/businessprofile-noreply@google\.com|learn@send\.zapier\.com/i.test(fromRaw)) {
+function isCabBookingEmail(subject, fromRaw, body) {
+  if (
+    /no-?reply|donotreply|mailer-daemon|notification|alert|google\.com|zapier\.com|meta\.com|squarespace|icicibank|indusind|razorpay|odoo\.com|gst\.gov/i.test(
+      fromRaw
+    )
+  ) {
     return false;
   }
-  return /private service|transfer quote|chauffeur|cab|taxi|airport|pick-?up|drop-?off|innova|ertiga|dzire|etios|urbania|tempo traveller|outstation|cityride/i.test(
+
+  var text = subject + "\n" + body;
+
+  // Reject bank/tax/OTP/admin alerts
+  if (/transaction alert|advance tax|verification|database confirmation|security alert|left a review/i.test(text)) {
+    return false;
+  }
+
+  // Structured partner bookings (e.g. Cityride)
+  if (/pick-?up location:/i.test(body) && /drop-?off location:/i.test(body)) {
+    return true;
+  }
+  if (/^(?:re:\s*)?(?:urgent:\s*)?(?:private service|transfer quote)/i.test(subject)) {
+    return true;
+  }
+
+  // Direct customer cab / chauffeur enquiries
+  var hasCabIntent = /chauffeur|car request|cab booking|taxi booking|cab quote|airport pickup|airport transfer|outstation|innova|crysta|ertiga|tempo traveller|urbania|dzire|etios/i.test(
     text
   );
+  var hasTripContext = /pick-?up|drop|airport|flight|passenger|itinerary|quote|price|january|february|march|april|may|june|july|august|september|october|november|december|\b\d{1,2}[\/\-]\d{1,2}\b/i.test(
+    text
+  );
+
+  return hasCabIntent && hasTripContext;
 }
 
 function parseEmailToBooking(threadId, subject, fromRaw, body, msgDate) {
   var emailMatch = fromRaw.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
   var senderEmail = emailMatch ? emailMatch[0] : "";
   var senderName = fromRaw.replace(/<[^>]+>/g, "").replace(/"/g, "").trim();
-
   var fullText = subject + "\n" + body;
 
-  // Name
   var leadMatch = body.match(/Lead Passenger Name:\s*([^\n\r]+)/i);
   var orderMatch = body.match(/Order\s*#(\d+)/i);
   var name = leadMatch ? leadMatch[1].trim() : senderName || senderEmail || "Email Enquiry";
@@ -82,32 +102,27 @@ function parseEmailToBooking(threadId, subject, fromRaw, body, msgDate) {
     name = name + " (#" + orderMatch[1] + ")";
   }
 
-  // Phone
   var phoneMatch =
     body.match(/Passenger's phone:\s*([^\n\r]+)/i) ||
     body.match(/(\+\d[\d\s\-]{7,15}\d)/);
   var phone = phoneMatch ? phoneMatch[1].trim() : "";
 
-  // Pickup & Drop
   var pickupMatch = body.match(/Pick-?Up Location:\s*([^\n\r]+)/i);
   var dropMatch = body.match(/Drop-?Off Location:\s*([^\n\r]+)/i);
   var pickup = pickupMatch ? pickupMatch[1].trim() : "";
   var drop = dropMatch ? dropMatch[1].trim() : "";
 
   if (!pickup && !drop) {
-    var routeSubject = subject.replace(/^Re:\s*/i, "").trim();
-    pickup = routeSubject || "See email notes";
+    pickup = subject.replace(/^Re:\s*/i, "").trim() || "See email";
     drop = "See email details";
   }
 
-  // Date & Time
   var dateStr = parseDateValue(body) || Utilities.formatDate(msgDate, "Asia/Kolkata", "yyyy-MM-dd");
   var timeMatch =
     body.match(/(?:Pick-?Up Time|Flight Arrival Time):\s*(\d{1,2}:\d{2})/i) ||
     body.match(/\b(\d{1,2}:\d{2})\s*(?:AM|PM)?\b/i);
   var timeStr = timeMatch ? timeMatch[1].padStart(5, "0") : "";
 
-  // Vehicle
   var vehicle = "Sedan (Dzire / Etios)";
   if (/urbania/i.test(fullText)) vehicle = "Force Urbania";
   else if (/tempo|traveller/i.test(fullText)) vehicle = "Tempo Traveller (12-16)";
@@ -115,7 +130,6 @@ function parseEmailToBooking(threadId, subject, fromRaw, body, msgDate) {
   else if (/crysta|innova/i.test(fullText)) vehicle = "Innova Crysta";
   else if (/ertiga|carens|mpv|suv/i.test(fullText)) vehicle = "Maruti Ertiga (SUV)";
 
-  // Fare
   var fare = 0;
   var inrMatch = fullText.match(/(?:₹|Rs\.?|INR)\s*([\d,]+)/i);
   var usdMatch = fullText.match(/Price:\s*(\d+(?:\.\d+)?)\s*USD/i);
@@ -125,26 +139,25 @@ function parseEmailToBooking(threadId, subject, fromRaw, body, msgDate) {
     fare = Math.round(Number(usdMatch[1]) * 85);
   }
 
-  // Service
   var service = "Airport Transfer";
   if (/temple|darshan|chidambaram|tirupati|kanchipuram/i.test(fullText)) service = "Temple / Tour";
   else if (/wedding|event/i.test(fullText)) service = "Wedding / Event";
   else if (/railway|station|egmore|central/i.test(fullText)) service = "Railway Transfer";
   else if (!/airport|flight|maa|del|goi|blr/i.test(fullText)) service = "Outstation Trip";
 
-  // Status: confirmed vs enquiry
   var isConfirmed =
     /confirm services|please book private service|order\s*#|advance payment|made the.*payment/i.test(
       fullText
     ) && !/transfer quote|price offer|request/i.test(subject);
 
-  var cleanNotes = body.replace(/\s+/g, " ").trim().slice(0, 260);
+  var cleanNotes = body.replace(/\s+/g, " ").trim().slice(0, 220);
 
   return {
     id: "gmail-thread-" + threadId,
     name: name,
     phone: phone,
     email: senderEmail,
+    gmailUrl: "https://mail.google.com/mail/u/0/#all/" + threadId,
     source: "gmail",
     status: isConfirmed ? "confirmed" : "enquiry",
     service: service,
@@ -156,7 +169,7 @@ function parseEmailToBooking(threadId, subject, fromRaw, body, msgDate) {
     fare: fare,
     driver: "",
     cabNo: "",
-    notes: subject + " — " + cleanNotes,
+    notes: cleanNotes,
     createdAt: msgDate.toISOString(),
   };
 }
